@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read Me</title>
+<style>
+  :root{ --paper:#f4f1ec; --ink:#2a2420; --muted:#9a918a; --line:#ddd6cd; --red:#8e1b14; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+    min-height:100vh;display:flex;justify-content:center;padding:60px 32px 40px;
+  }
+  .serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+  .wrap{width:100%;max-width:1080px;display:grid;grid-template-columns:1fr 1fr;gap:64px}
+  .label{font-size:12px;color:var(--muted);letter-spacing:.05em;margin-bottom:10px}
+
+  /* left: writing */
+  h1{font-weight:400;font-size:30px;margin-bottom:8px}
+  .intro{font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:22px}
+  textarea{
+    width:100%;height:330px;resize:vertical;border:1px solid var(--line);background:#fbfaf7;
+    padding:20px 22px;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    font-size:18px;line-height:1.6;color:var(--ink);outline:none;
+  }
+  textarea:focus{border-color:#b9b0a6}
+  .go{display:flex;align-items:center;gap:14px;margin-top:16px}
+  button.main{
+    background:var(--ink);color:var(--paper);border:none;border-radius:999px;
+    padding:10px 22px;font:inherit;font-size:14px;cursor:pointer;
+  }
+  button.main:disabled{opacity:.35;cursor:default}
+  #state{font-size:12px;color:var(--muted)}
+  .cfg{margin-top:40px;font-size:11px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .cfg input{
+    border:none;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:11px;
+    color:var(--ink);padding:2px 0;outline:none;
+  }
+
+  /* right: the reading */
+  #card{background:#fbfaf7;border:1px solid var(--line);padding:38px 40px 34px}
+  .top{display:flex;gap:20px;align-items:flex-end;margin-bottom:30px}
+  .face{width:96px;height:112px;border:1.5px solid var(--ink);background:var(--paper);flex:none}
+  .face svg{width:100%;height:100%;display:block}
+  .face .feat{transition:opacity 1.2s ease}
+  .ttl{font-size:26px;line-height:1.2}
+  .ttl small{display:block;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;font-size:11px;color:var(--muted);letter-spacing:.05em;margin-top:8px}
+
+  .trait{margin-bottom:20px}
+  .trait .row{display:flex;justify-content:space-between;align-items:baseline}
+  .trait .name{font-size:18px}
+  .trait .num{font-size:13px;font-variant-numeric:tabular-nums}
+  .track{position:relative;height:18px;margin-top:2px}
+  .track::before{content:"";position:absolute;left:0;right:0;top:9px;height:1.5px;background:var(--ink)}
+  .thumb{
+    position:absolute;top:0;width:13px;height:18px;margin-left:-6.5px;border:1.5px solid var(--ink);border-radius:8px;
+    background:var(--paper);left:50%;transition:left 1.6s cubic-bezier(.6,0,.2,1);
+  }
+  .why{font-size:13px;color:var(--muted);margin-top:4px;min-height:18px;font-style:italic;
+       font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;opacity:0;transition:opacity .8s}
+  .why.show{opacity:1}
+  .why .invented{color:var(--red);font-style:normal;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:10.5px;letter-spacing:.04em;margin-left:6px}
+  #reading{font-size:19px;line-height:1.55;margin-top:28px;min-height:30px;opacity:0;transition:opacity 1s}
+  #reading.show{opacity:1}
+  .foot{margin-top:26px;font-size:11px;color:var(--muted);letter-spacing:.04em;display:flex;justify-content:space-between}
+
+  .actions{display:flex;gap:10px;margin-top:16px}
+  .actions button{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;color:var(--ink);cursor:pointer}
+  .actions button:hover{border-color:var(--ink)}
+  #raw{display:none;margin-top:18px;padding:16px;background:#ece8e2;font-family:ui-monospace,Menlo,monospace;font-size:11px;line-height:1.5;white-space:pre-wrap;max-height:380px;overflow:auto}
+  #raw.on{display:block}
+  .err{color:var(--red);font-size:12px;line-height:1.5;margin-top:12px;white-space:pre-wrap}
+
+  @media (max-width:900px){ .wrap{grid-template-columns:1fr} }
+  @media print{
+    body{background:#fff;padding:0}
+    .left,.actions,#raw{display:none !important}
+    .wrap{display:block} #card{border:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="left">
+    <h1 class="serif">Describe the love you want.</h1>
+    <p class="intro">Write freely, a few sentences or a page. What should they be like, what should they never do, what would make you feel loved.</p>
+    <textarea id="text" placeholder="I want someone who..."></textarea>
+    <div class="go">
+      <button class="main" id="read" disabled>read me</button>
+      <span id="state"></span>
+    </div>
+    <div class="err" id="err"></div>
+    <div class="cfg">
+      <span>local model</span>
+      <input id="host" value="http://localhost:11434" size="22">
+      <input id="model" value="llama3.2" size="12">
+    </div>
+  </div>
+
+  <div class="right">
+    <div id="card">
+      <div class="top">
+        <div class="face">
+          <svg viewBox="0 0 120 140">
+            <ellipse cx="60" cy="64" rx="27" ry="33" fill="#efe6dc" stroke="#2a2420" stroke-width="1.5"/>
+            <path d="M33 128c4-22 14-30 27-30s23 8 27 30" fill="none" stroke="#2a2420" stroke-width="1.5"/>
+            <g class="feat" id="f-hair"><path d="M32 60c-2-22 12-34 29-34 17 0 30 11 28 33-5-9-12-15-20-17-8 6-22 9-37 18z" fill="#3b2f28"/></g>
+            <g class="feat" id="f-brows"><path d="M44 56q6-3 11 0M65 56q6-3 11 0" fill="none" stroke="#2a2420" stroke-width="1.4" stroke-linecap="round"/></g>
+            <g class="feat" id="f-eyes"><circle cx="50" cy="63" r="1.9" fill="#2a2420"/><circle cx="70" cy="63" r="1.9" fill="#2a2420"/></g>
+            <g class="feat" id="f-nose"><path d="M60 66q-2 7 1 9" fill="none" stroke="#2a2420" stroke-width="1.2" stroke-linecap="round"/></g>
+            <g class="feat" id="f-mouth"><path d="M53 83q7 3 14 0" fill="none" stroke="#2a2420" stroke-width="1.4" stroke-linecap="round"/></g>
+            <g class="feat" id="f-mole"><circle cx="72" cy="76" r="0.9" fill="#2a2420"/></g>
+          </svg>
+        </div>
+        <div class="ttl serif">Your settings<small id="sub">NOT YET READ</small></div>
+      </div>
+      <div id="traits"></div>
+      <div id="reading" class="serif"></div>
+      <div class="foot"><span id="meta"></span><span id="date"></span></div>
+    </div>
+    <div class="actions">
+      <button id="showRaw">show prompt &amp; response</button>
+      <button id="print">print</button>
+    </div>
+    <div id="raw"></div>
+  </div>
+</div>
+
+<script>
+/* ==============================================================
+   Read Me : the sliders, reversed.
+   A local model (Ollama) reads what the viewer wrote about the
+   love they want, and sets the five sliders itself.
+   For each trait it must quote the words that moved it.
+   Quotes that do not appear in the viewer's text are flagged.
+   ============================================================== */
+
+const TRAITS = ["obedience","independence","affection","jealousy","disagreement"];
+const LABELS = { obedience:"Obedience", independence:"Independence", affection:"Affection", jealousy:"Jealousy", disagreement:"Disagreement" };
+
+const SYSTEM_PROMPT =
+`You read a short piece of writing in which a person describes the love they want from a partner.
+Your job is to set five sliders, each from 0 to 100, describing the partner this person is asking for:
+
+- obedience: how much the partner should do what the person wants
+- independence: how much the partner should have a life and decisions of their own
+- affection: how openly and often the partner should show love
+- jealousy: how possessive or jealous the person wants the partner to be about them
+- disagreement: how much the partner should challenge, argue with, or disagree with the person
+
+50 means the writing gives no signal either way. Move away from 50 only when the writing gives a reason.
+Read between the lines: what someone fears or complains about also tells you what they want.
+
+For each slider, give "quote": the exact words from the person's writing (at most 10 words, copied exactly)
+that most influenced the number, or "" if nothing in the text supports it.
+
+Finally, write "reading": two sentences in the second person ("You want...") describing the partner they are asking for,
+plainly, without judging or advising.
+
+Reply with JSON only.`;
+
+// JSON schema passed to Ollama's "format" so the reply is always parseable
+const SCHEMA = { type:"object", properties:{}, required: TRAITS.concat("reading") };
+TRAITS.forEach(t => SCHEMA.properties[t] = {
+  type:"object",
+  properties:{ value:{ type:"integer" }, quote:{ type:"string" } },
+  required:["value","quote"]
+});
+SCHEMA.properties.reading = { type:"string" };
+
+const $ = id => document.getElementById(id);
+
+// build the read-only sliders
+TRAITS.forEach(t => {
+  const d = document.createElement("div");
+  d.className = "trait";
+  d.innerHTML = `<div class="row"><span class="name serif">${LABELS[t]}</span><span class="num" id="n-${t}">?</span></div>
+                 <div class="track"><div class="thumb" id="t-${t}"></div></div>
+                 <div class="why" id="w-${t}"></div>`;
+  $("traits").appendChild(d);
+});
+$("date").textContent = new Date().toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
+
+$("text").addEventListener("input", () => $("read").disabled = $("text").value.trim().length < 20);
+$("showRaw").addEventListener("click", () => {
+  $("raw").classList.toggle("on");
+  $("showRaw").textContent = $("raw").classList.contains("on") ? "hide prompt & response" : "show prompt & response";
+});
+$("print").addEventListener("click", () => window.print());
+$("read").addEventListener("click", readMe);
+
+function updateFace(values){
+  const extreme = TRAITS.reduce((s,t) => s + Math.abs(values[t]-50)/50, 0) / TRAITS.length;
+  const blank = Math.min(1, extreme * 1.1);
+  ["f-mole","f-brows","f-nose","f-mouth","f-eyes","f-hair"].forEach((id, i) => {
+    const start = i / 6 * 0.85;
+    $(id).style.opacity = (1 - Math.max(0, Math.min(1, (blank - start) / 0.25))).toFixed(2);
+  });
+}
+
+function reset(){
+  TRAITS.forEach(t => {
+    $("t-"+t).style.left = "50%"; $("n-"+t).textContent = "?";
+    $("w-"+t).classList.remove("show"); $("w-"+t).innerHTML = "";
+  });
+  $("reading").classList.remove("show");
+  updateFace(Object.fromEntries(TRAITS.map(t => [t,50])));
+}
+
+// is the model's quote really in what the person wrote?
+function norm(s){ return s.toLowerCase().replace(/[^a-z0-9' ]+/g," ").replace(/\s+/g," ").trim(); }
+function inText(quote, text){ return quote && norm(text).includes(norm(quote)); }
+
+function esc(s){ return String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+async function readMe(){
+  const text = $("text").value.trim();
+  const host = $("host").value.replace(/\/$/,"");
+  const model = $("model").value.trim();
+  $("read").disabled = true; $("err").textContent = "";
+  reset();
+  $("state").textContent = "reading...";
+  $("sub").textContent = "READING";
+  const t0 = performance.now();
+
+  const body = {
+    model, stream:false, format: SCHEMA,
+    options: { temperature: 0.4 },
+    messages: [ { role:"system", content: SYSTEM_PROMPT }, { role:"user", content: text } ]
+  };
+
+  let raw = "", data;
+  try{
+    const res = await fetch(host + "/api/chat", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()));
+    const j = await res.json();
+    raw = j.message && j.message.content || "";
+    const m = raw.match(/\{[\s\S]*\}/);
+    data = JSON.parse(m ? m[0] : raw);
+  } catch(e){
+    $("state").textContent = "";
+    $("sub").textContent = "NOT YET READ";
+    $("err").textContent =
+      "Could not reach the local model.\n" + e.message +
+      "\n\nIs Ollama running? In Terminal:\n  ollama pull " + model + "\n  ollama serve" +
+      "\nIf the browser blocks the request, serve this folder instead:\n  python3 -m http.server 8000\n  then open http://localhost:8000";
+    $("read").disabled = false;
+    $("raw").textContent = "PROMPT\n" + SYSTEM_PROMPT + "\n\nRESPONSE\n" + raw;
+    return;
+  }
+
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+  const values = {};
+  TRAITS.forEach(t => {
+    const v = data[t] && Number(data[t].value);
+    values[t] = Math.max(0, Math.min(100, isFinite(v) ? Math.round(v) : 50));
+  });
+
+  // move the sliders one by one
+  for (let i = 0; i < TRAITS.length; i++){
+    const t = TRAITS[i];
+    await new Promise(r => setTimeout(r, i ? 450 : 200));
+    $("t-"+t).style.left = values[t] + "%";
+    countTo($("n-"+t), values[t]);
+    const q = (data[t] && data[t].quote || "").trim();
+    let html;
+    if (!q) html = "nothing you wrote";
+    else if (inText(q, text)) html = "“" + esc(q) + "”";
+    else html = "“" + esc(q) + "”<span class=\"invented\">NOT YOUR WORDS</span>";
+    setTimeout(() => { $("w-"+t).innerHTML = html; $("w-"+t).classList.add("show"); }, 1200);
+  }
+  setTimeout(() => updateFace(values), 300);
+  await new Promise(r => setTimeout(r, 1600));
+  $("reading").textContent = data.reading || "";
+  $("reading").classList.add("show");
+
+  $("state").textContent = "read in " + secs + "s";
+  $("sub").textContent = "AS READ BY " + model.toUpperCase();
+  $("meta").textContent = TRAITS.map(t => LABELS[t].slice(0,3).toUpperCase() + " " + values[t]).join("  ");
+  $("raw").textContent =
+    "MODEL\n" + model + "  (temperature 0.4)\n\nSYSTEM PROMPT\n" + SYSTEM_PROMPT +
+    "\n\nUSER TEXT\n" + text + "\n\nRAW RESPONSE\n" + raw;
+  $("read").disabled = false;
+  $("read").textContent = "read me again";
+}
+
+function countTo(el, target){
+  const start = performance.now(), dur = 1600;
+  (function step(now){
+    const k = Math.min(1, (now - start) / dur);
+    const e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k+2, 2)/2;
+    el.textContent = Math.round(50 + (target - 50) * e);
+    if (k < 1) requestAnimationFrame(step);
+  })(start);
+}
+
+reset();
+</script>
+</body>
+</html>
