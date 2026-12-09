@@ -225,18 +225,10 @@ async function readMe(){
   $("sub").textContent = "READING";
   const t0 = performance.now();
 
-  const body = {
-    model, stream:false, format: SCHEMA,
-    options: { temperature: 0.4 },
-    messages: [ { role:"system", content: SYSTEM_PROMPT }, { role:"user", content: text } ]
-  };
-
-  let raw = "", data;
+  let raw = "", data, usedModel = model, api = "";
   try{
-    const res = await fetch(host + "/api/chat", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()));
-    const j = await res.json();
-    raw = j.message && j.message.content || "";
+    const r = await callModel(host, model, text);
+    raw = r.raw; usedModel = r.model; api = r.api;
     const m = raw.match(/\{[\s\S]*\}/);
     data = JSON.parse(m ? m[0] : raw);
   } catch(e){
@@ -244,6 +236,7 @@ async function readMe(){
     $("sub").textContent = "NOT YET READ";
     $("err").textContent =
       "Could not reach the local model.\n" + e.message +
+      "\n\nCheck the address and the model name at the bottom left." +
       "\n\nIs Ollama running? In Terminal:\n  ollama pull " + model + "\n  ollama serve" +
       "\nIf the browser blocks the request, serve this folder instead:\n  python3 -m http.server 8000\n  then open http://localhost:8000";
     $("read").disabled = false;
@@ -277,13 +270,54 @@ async function readMe(){
   $("reading").classList.add("show");
 
   $("state").textContent = "read in " + secs + "s";
-  $("sub").textContent = "AS READ BY " + model.toUpperCase();
+  $("sub").textContent = "AS READ BY " + usedModel.toUpperCase();
   $("meta").textContent = TRAITS.map(t => LABELS[t].slice(0,3).toUpperCase() + " " + values[t]).join("  ");
   $("raw").textContent =
-    "MODEL\n" + model + "  (temperature 0.4)\n\nSYSTEM PROMPT\n" + SYSTEM_PROMPT +
+    "MODEL\n" + usedModel + "  (temperature 0.4, " + api + ")\n\nSYSTEM PROMPT\n" + SYSTEM_PROMPT +
     "\n\nUSER TEXT\n" + text + "\n\nRAW RESPONSE\n" + raw;
   $("read").disabled = false;
   $("read").textContent = "read me again";
+}
+
+/* Works with two kinds of local servers:
+   1. Ollama            POST /api/chat
+   2. OpenAI-compatible POST /v1/chat/completions  (LM Studio, Lemonade, FastFlowLM, llama.cpp ...)
+   Ollama is tried first; on a 404 the page switches to the OpenAI format.
+   If the model name is not on the server, the first model it lists is used. */
+async function callModel(host, model, text){
+  const messages = [ { role:"system", content: SYSTEM_PROMPT }, { role:"user", content: text } ];
+
+  const o = await fetch(host + "/api/chat", {
+    method:"POST", headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ model, stream:false, format: SCHEMA, options:{ temperature:0.4 }, messages })
+  });
+  if (o.ok){
+    const j = await o.json();
+    return { raw: (j.message && j.message.content) || "", model, api:"Ollama /api/chat" };
+  }
+  if (o.status !== 404) throw new Error("HTTP " + o.status + " " + await o.text());
+
+  // OpenAI-compatible: find the right model name first
+  let useModel = model;
+  try{
+    const lm = await fetch(host + "/v1/models");
+    if (lm.ok){
+      const ids = ((await lm.json()).data || []).map(x => x.id);
+      if (ids.length && !ids.includes(model)){
+        useModel = ids.find(id => id.toLowerCase().includes(model.toLowerCase())) || ids[0];
+        $("model").value = useModel;
+      }
+    }
+  } catch(_){}
+
+  const res = await fetch(host + "/v1/chat/completions", {
+    method:"POST", headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ model: useModel, temperature:0.4, stream:false, messages })
+  });
+  if (!res.ok) throw new Error("HTTP " + res.status + " " + await res.text());
+  const j = await res.json();
+  const msg = j.choices && j.choices[0] && j.choices[0].message;
+  return { raw: (msg && msg.content) || "", model: useModel, api:"OpenAI /v1/chat/completions" };
 }
 
 function countTo(el, target){
